@@ -19,6 +19,17 @@ spring:
   jpa:
     hibernate:
       ddl-auto: update
+    # Hibernate가 테이블을 만든 뒤에 기본 데이터 SQL을 실행한다
+    defer-datasource-initialization: true
+
+  # 지역·태그 기본 데이터를 기동할 때마다 넣는다. 이미 있는 ID는 건너뛰어 몇 번 실행해도 결과가 같다
+  sql:
+    init:
+      mode: always
+      encoding: UTF-8
+      data-locations:
+        - classpath:db/seed/region.sql
+        - classpath:db/seed/tag.sql
 
   # 종료 신호를 받으면 처리 중인 요청을 끝낼 때까지 최대 30초 기다린다
   lifecycle:
