@@ -1,0 +1,60 @@
+# 운영 설정. 값은 모두 환경 변수로 받는다 (서버에서는 배포 스크립트가 SSM Parameter Store 값으로 넣는다)
+# 이 파일에는 비밀값을 쓰지 않는다
+spring:
+  config:
+    activate:
+      on-profile: main
+
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: ${DB_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 100MB
+
+  jpa:
+    hibernate:
+      ddl-auto: update
+
+  # 종료 신호를 받으면 처리 중인 요청을 끝낼 때까지 최대 30초 기다린다
+  lifecycle:
+    timeout-per-shutdown-phase: 30s
+
+server:
+  shutdown: graceful
+
+# 헬스체크는 서버 안에서만 보는 관리 포트로 연다 (nginx는 8080만 프록시한다)
+management:
+  server:
+    port: 8081
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
+
+cloud:
+  aws:
+    credentials:
+      access-key: ${AWS_S3_ACCESS_KEY}
+      secret-key: ${AWS_S3_SECRET_KEY}
+    s3:
+      bucket: ${AWS_S3_BUCKET}
+    region:
+      static: ${AWS_REGION}
+    stack:
+      auto: false
+
+jwt:
+  secretKey: ${SECRET_KEY}
+  access-token-expiration: ${ACCESS_TOKEN_EXPIRATION}
+  refresh-token-expiration: ${REFRESH_TOKEN_EXPIRATION}
+
+firebase:
+  credentials-json: ${FIREBASE_CREDENTIALS_JSON}
