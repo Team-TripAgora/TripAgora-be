@@ -1,6 +1,5 @@
 package com.tripagora.support;
 
-import com.amazonaws.services.s3.AmazonS3;
 import com.google.firebase.FirebaseApp;
 import com.tripagora.common.config.TimeConfig;
 import com.tripagora.auth.util.JWTUtil;
@@ -15,7 +14,11 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
+import software.amazon.awssdk.services.s3.S3Client;
+import software.amazon.awssdk.services.s3.S3Utilities;
+import software.amazon.awssdk.services.s3.model.DeleteObjectRequest;
 
 import java.time.LocalDate;
 
@@ -34,7 +37,11 @@ public abstract class IntegrationTest {
 
     // 실제 S3에 올리거나 지우지 않는다
     @MockitoBean
-    protected AmazonS3 amazonS3;
+    protected S3Client s3Client;
+
+    // 주소는 실제 규칙(https://{버킷}.s3.{리전}.amazonaws.com/{키})으로 만든다. 테스트에서 바꿔 돌려줄 수 있다
+    @MockitoSpyBean
+    protected S3Utilities s3Utilities;
 
     @Autowired
     protected MockMvc mockMvc;
@@ -68,6 +75,11 @@ public abstract class IntegrationTest {
     // 앱과 같은 기준(한국 날짜)의 오늘. 테스트를 도는 JVM 시간대(CI는 UTC)와 상관없다
     protected static LocalDate today() {
         return LocalDate.now(TimeConfig.ZONE);
+    }
+
+    // S3에서 파일 하나를 지우는 요청. 목 검증에 쓴다
+    protected static DeleteObjectRequest deleteRequest(String bucket, String key) {
+        return DeleteObjectRequest.builder().bucket(bucket).key(key).build();
     }
 
     protected String bearer(long userId, Role role) {

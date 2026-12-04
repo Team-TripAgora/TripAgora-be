@@ -9,11 +9,12 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.ResultActions;
+import software.amazon.awssdk.services.s3.model.DeleteObjectRequest;
 
 import java.time.LocalDate;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.after;
 import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
@@ -93,8 +94,8 @@ class TemplateDeleteTest extends IntegrationTest {
 
         deleteTemplate().andExpect(status().isOk());
 
-        verify(amazonS3, timeout(3_000)).deleteObject(BUCKET, "images/a.png");
-        verify(amazonS3, timeout(3_000)).deleteObject(BUCKET, "images/b.png");
+        verify(s3Client, timeout(3_000)).deleteObject(deleteRequest(BUCKET, "images/a.png"));
+        verify(s3Client, timeout(3_000)).deleteObject(deleteRequest(BUCKET, "images/b.png"));
     }
 
     @Test
@@ -105,7 +106,7 @@ class TemplateDeleteTest extends IntegrationTest {
 
         deleteTemplate().andExpect(status().isConflict());
 
-        verify(amazonS3, after(1_000).never()).deleteObject(anyString(), anyString());
+        verify(s3Client, after(1_000).never()).deleteObject(any(DeleteObjectRequest.class));
     }
 
     private void templateImage(String key) {

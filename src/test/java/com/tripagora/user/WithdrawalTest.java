@@ -19,11 +19,12 @@ import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.web.client.RestTemplate;
+import software.amazon.awssdk.services.s3.model.DeleteObjectRequest;
 
 import java.time.LocalDate;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.after;
 import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
@@ -191,8 +192,8 @@ class WithdrawalTest extends IntegrationTest {
 
         withdraw(GUIDE, Role.GUIDE).andExpect(status().isOk());
 
-        verify(amazonS3, timeout(3_000)).deleteObject(BUCKET, "images/user.png");
-        verify(amazonS3, timeout(3_000)).deleteObject(BUCKET, "images/guide.png");
+        verify(s3Client, timeout(3_000)).deleteObject(deleteRequest(BUCKET, "images/user.png"));
+        verify(s3Client, timeout(3_000)).deleteObject(deleteRequest(BUCKET, "images/guide.png"));
     }
 
     @Test
@@ -203,7 +204,7 @@ class WithdrawalTest extends IntegrationTest {
 
         withdraw(TRAVELER, Role.TRAVELER).andExpect(status().isBadRequest());
 
-        verify(amazonS3, after(1_000).never()).deleteObject(anyString(), anyString());
+        verify(s3Client, after(1_000).never()).deleteObject(any(DeleteObjectRequest.class));
     }
 
     // 완료된 여행에 여행객이 참가해 리뷰·채팅·위치를 남긴 상태

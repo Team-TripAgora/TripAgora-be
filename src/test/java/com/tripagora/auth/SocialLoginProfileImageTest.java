@@ -24,13 +24,10 @@ import java.io.IOException;
 import java.io.OutputStream;
 import java.net.InetSocketAddress;
 import java.net.ServerSocket;
-import java.net.URL;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.Mockito.when;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
@@ -80,8 +77,6 @@ class SocialLoginProfileImageTest extends IntegrationTest {
         originalRequestFactory = kakaoRestTemplate.getRequestFactory();
         kakao = MockRestServiceServer.bindTo(kakaoRestTemplate).build();
 
-        when(amazonS3.getUrl(anyString(), anyString())).thenAnswer(invocation ->
-                new URL("https://test-bucket.s3.ap-northeast-2.amazonaws.com/" + invocation.getArgument(1)));
     }
 
     @AfterEach
