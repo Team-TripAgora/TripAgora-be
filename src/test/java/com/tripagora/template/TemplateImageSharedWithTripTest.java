@@ -11,15 +11,12 @@ import org.springframework.http.HttpMethod;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockMultipartFile;
 
-import java.net.URL;
 import java.time.LocalDate;
 
 import static org.hamcrest.Matchers.contains;
-import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.after;
 import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -49,7 +46,6 @@ class TemplateImageSharedWithTripTest extends IntegrationTest {
         fixture.trip(COMPLETED_TRIP, TEMPLATE, TripStatus.COMPLETED, lastWeek, lastWeek);
         // 여행이 끝난 뒤 템플릿에 추가한 사진 (어느 여행도 쓰지 않는다)
         templateImage(UNUSED_KEY, 2);
-        when(amazonS3.getUrl(anyString(), anyString())).thenAnswer(invocation -> new URL(S3_URL + invocation.getArgument(1)));
     }
 
     @Test
@@ -60,8 +56,8 @@ class TemplateImageSharedWithTripTest extends IntegrationTest {
                         .header("Authorization", bearer(GUIDE, Role.GUIDE)))
                 .andExpect(status().isOk());
 
-        verify(amazonS3, timeout(3_000)).deleteObject(BUCKET, UNUSED_KEY);
-        verify(amazonS3, after(1_000).never()).deleteObject(BUCKET, USED_BY_TRIP_KEY);
+        verify(s3Client, timeout(3_000)).deleteObject(deleteRequest(BUCKET, UNUSED_KEY));
+        verify(s3Client, after(1_000).never()).deleteObject(deleteRequest(BUCKET, USED_BY_TRIP_KEY));
         mockMvc.perform(get("/api/trips/" + COMPLETED_TRIP).header("Authorization", bearer(GUIDE, Role.GUIDE)))
                 .andExpect(jsonPath("$.data.imageUrls", contains(S3_URL + USED_BY_TRIP_KEY)));
     }

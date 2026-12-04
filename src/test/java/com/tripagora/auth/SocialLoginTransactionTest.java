@@ -1,6 +1,5 @@
 package com.tripagora.auth;
 
-import com.amazonaws.services.s3.model.PutObjectRequest;
 import com.sun.net.httpserver.HttpServer;
 import com.tripagora.auth.service.LoginService;
 import com.tripagora.support.IntegrationTest;
@@ -21,6 +20,9 @@ import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.client.RestTemplate;
+import software.amazon.awssdk.core.sync.RequestBody;
+import software.amazon.awssdk.services.s3.model.GetUrlRequest;
+import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 
 import java.io.IOException;
 import java.io.OutputStream;
@@ -33,12 +35,10 @@ import java.util.concurrent.Executors;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
@@ -102,10 +102,9 @@ class SocialLoginTransactionTest extends IntegrationTest {
 
         doAnswer(invocation -> {
             transactionActiveWhileUploading.add(TransactionSynchronizationManager.isActualTransactionActive());
-            uploadedKeys.add(invocation.<PutObjectRequest>getArgument(0).getKey());
+            uploadedKeys.add(invocation.<PutObjectRequest>getArgument(0).key());
             return null;
-        }).when(amazonS3).putObject(any(PutObjectRequest.class));
-        when(amazonS3.getUrl(anyString(), anyString())).thenAnswer(invocation -> new URL(S3_URL + invocation.getArgument(1)));
+        }).when(s3Client).putObject(any(PutObjectRequest.class), any(RequestBody.class));
     }
 
     @AfterEach
@@ -139,14 +138,14 @@ class SocialLoginTransactionTest extends IntegrationTest {
     @DisplayName("사용자 저장이 실패하면 방금 올린 프로필 사진을 지운다")
     void deletesUploadedImageWhenSaveFails() throws Exception {
         // S3가 돌려준 주소가 컬럼 길이(255)를 넘어 사용자 저장이 실패하는 상황
-        when(amazonS3.getUrl(anyString(), anyString())).thenAnswer(invocation ->
-                new URL(S3_URL + invocation.getArgument(1) + "?v=" + "a".repeat(300)));
+        doAnswer(invocation -> new URL(S3_URL + invocation.<GetUrlRequest>getArgument(0).key() + "?v=" + "a".repeat(300)))
+                .when(s3Utilities).getUrl(any(GetUrlRequest.class));
         kakaoReturnsUserWithProfileImage();
 
         login().andExpect(status().is5xxServerError());
 
         assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM users WHERE social_id = ?", Integer.class, SOCIAL_ID)).isZero();
-        verify(amazonS3, timeout(3_000)).deleteObject(BUCKET, uploadedKeys.get(0));
+        verify(s3Client, timeout(3_000)).deleteObject(deleteRequest(BUCKET, uploadedKeys.get(0)));
     }
 
     @Test
@@ -158,7 +157,7 @@ class SocialLoginTransactionTest extends IntegrationTest {
 
         login().andExpect(status().isOk()).andExpect(jsonPath("$.data.isNewUser").value(false));
 
-        verify(amazonS3, never()).putObject(any(PutObjectRequest.class));
+        verify(s3Client, never()).putObject(any(PutObjectRequest.class), any(RequestBody.class));
     }
 
     private void kakaoReturnsUserWithProfileImage() {

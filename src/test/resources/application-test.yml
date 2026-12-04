@@ -14,15 +14,10 @@ logging:
 # 아래 값은 테스트 전용 더미 값이다 (실제 키 아님)
 cloud:
   aws:
-    credentials:
-      access-key: test-access-key
-      secret-key: test-secret-key
     s3:
       bucket: test-bucket
     region:
       static: ap-northeast-2
-    stack:
-      auto: false
 
 jwt:
   secretKey: tripagora-test-only-jwt-secret-key-0123456789abcdef

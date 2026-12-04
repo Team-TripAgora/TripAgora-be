@@ -1,6 +1,5 @@
 package com.tripagora.user;
 
-import com.amazonaws.services.s3.model.PutObjectRequest;
 import com.tripagora.support.IntegrationTest;
 import com.tripagora.user.entity.Role;
 import org.junit.jupiter.api.BeforeEach;
@@ -12,6 +11,9 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
+import software.amazon.awssdk.core.sync.RequestBody;
+import software.amazon.awssdk.services.s3.model.GetUrlRequest;
+import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 
 import java.net.URL;
 import java.util.List;
@@ -19,12 +21,10 @@ import java.util.concurrent.CopyOnWriteArrayList;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.after;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -48,10 +48,9 @@ class ProfileImageReplaceTest extends IntegrationTest {
         jdbcTemplate.update("UPDATE guide_profile SET image_url = ? WHERE id = ?", S3_URL + OLD_KEY, USER);
         doAnswer(invocation -> {
             transactionActiveWhileUploading.add(TransactionSynchronizationManager.isActualTransactionActive());
-            uploadedKeys.add(invocation.<PutObjectRequest>getArgument(0).getKey());
+            uploadedKeys.add(invocation.<PutObjectRequest>getArgument(0).key());
             return null;
-        }).when(amazonS3).putObject(any(PutObjectRequest.class));
-        when(amazonS3.getUrl(anyString(), anyString())).thenAnswer(invocation -> new URL(S3_URL + invocation.getArgument(1)));
+        }).when(s3Client).putObject(any(PutObjectRequest.class), any(RequestBody.class));
     }
 
     @Test
@@ -61,22 +60,22 @@ class ProfileImageReplaceTest extends IntegrationTest {
 
         assertThat(jdbcTemplate.queryForObject("SELECT image_url FROM users WHERE id = ?", String.class, USER))
                 .isEqualTo(S3_URL + uploadedKeys.get(0));
-        verify(amazonS3, timeout(3_000)).deleteObject(BUCKET, OLD_KEY);
+        verify(s3Client, timeout(3_000)).deleteObject(deleteRequest(BUCKET, OLD_KEY));
     }
 
     @Test
     @DisplayName("DB 저장이 실패하면 옛 사진은 지우지 않고, 방금 올린 새 사진을 지운다")
     void keepsOldImageWhenSaveFails() throws Exception {
         // S3가 돌려준 주소가 컬럼 길이(255)를 넘어 DB 저장이 실패하는 상황
-        when(amazonS3.getUrl(anyString(), anyString())).thenAnswer(invocation ->
-                new URL(S3_URL + invocation.getArgument(1) + "?v=" + "a".repeat(300)));
+        doAnswer(invocation -> new URL(S3_URL + invocation.<GetUrlRequest>getArgument(0).key() + "?v=" + "a".repeat(300)))
+                .when(s3Utilities).getUrl(any(GetUrlRequest.class));
 
         updateUserImage().andExpect(status().is5xxServerError());
 
-        verify(amazonS3, after(1_000).never()).deleteObject(BUCKET, OLD_KEY);
+        verify(s3Client, after(1_000).never()).deleteObject(deleteRequest(BUCKET, OLD_KEY));
         assertThat(jdbcTemplate.queryForObject("SELECT image_url FROM users WHERE id = ?", String.class, USER))
                 .isEqualTo(S3_URL + OLD_KEY);
-        verify(amazonS3, timeout(3_000)).deleteObject(BUCKET, uploadedKeys.get(0));
+        verify(s3Client, timeout(3_000)).deleteObject(deleteRequest(BUCKET, uploadedKeys.get(0)));
     }
 
     @Test
@@ -97,7 +96,7 @@ class ProfileImageReplaceTest extends IntegrationTest {
 
         assertThat(jdbcTemplate.queryForObject("SELECT image_url FROM guide_profile WHERE id = ?", String.class, USER))
                 .isEqualTo(S3_URL + uploadedKeys.get(0));
-        verify(amazonS3, timeout(3_000)).deleteObject(BUCKET, OLD_KEY);
+        verify(s3Client, timeout(3_000)).deleteObject(deleteRequest(BUCKET, OLD_KEY));
         assertThat(transactionActiveWhileUploading).containsExactly(false);
     }
 

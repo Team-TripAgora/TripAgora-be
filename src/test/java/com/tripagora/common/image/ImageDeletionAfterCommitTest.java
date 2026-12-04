@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.transaction.support.TransactionTemplate;
+import software.amazon.awssdk.services.s3.model.DeleteObjectRequest;
 
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
@@ -14,7 +15,7 @@ import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
-import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.after;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
@@ -38,7 +39,7 @@ class ImageDeletionAfterCommitTest extends IntegrationTest {
         transactionTemplate.executeWithoutResult(status ->
                 eventPublisher.publishEvent(new ImageDeletionEvent(List.of(IMAGE_URL))));
 
-        verify(amazonS3, timeout(3_000)).deleteObject(BUCKET, "images/old.jpg");
+        verify(s3Client, timeout(3_000)).deleteObject(deleteRequest(BUCKET, "images/old.jpg"));
     }
 
     @Test
@@ -49,7 +50,7 @@ class ImageDeletionAfterCommitTest extends IntegrationTest {
             status.setRollbackOnly();
         });
 
-        verify(amazonS3, after(1_000).never()).deleteObject(anyString(), anyString());
+        verify(s3Client, after(1_000).never()).deleteObject(any(DeleteObjectRequest.class));
     }
 
     @Test
@@ -59,7 +60,7 @@ class ImageDeletionAfterCommitTest extends IntegrationTest {
         doAnswer(invocation -> {
             deletingThread.complete(Thread.currentThread().getName());
             return null;
-        }).when(amazonS3).deleteObject(anyString(), anyString());
+        }).when(s3Client).deleteObject(any(DeleteObjectRequest.class));
 
         transactionTemplate.executeWithoutResult(status ->
                 eventPublisher.publishEvent(new ImageDeletionEvent(List.of(IMAGE_URL))));
@@ -70,12 +71,12 @@ class ImageDeletionAfterCommitTest extends IntegrationTest {
     @Test
     @DisplayName("S3 삭제가 실패해도 요청(트랜잭션)은 성공한다")
     void ignoresDeletionFailure() {
-        doThrow(new RuntimeException("S3 오류")).when(amazonS3).deleteObject(anyString(), anyString());
+        doThrow(new RuntimeException("S3 오류")).when(s3Client).deleteObject(any(DeleteObjectRequest.class));
 
         assertThatCode(() -> transactionTemplate.executeWithoutResult(status ->
                 eventPublisher.publishEvent(new ImageDeletionEvent(List.of(IMAGE_URL)))))
                 .doesNotThrowAnyException();
 
-        verify(amazonS3, timeout(3_000)).deleteObject(BUCKET, "images/old.jpg");
+        verify(s3Client, timeout(3_000)).deleteObject(deleteRequest(BUCKET, "images/old.jpg"));
     }
 }
