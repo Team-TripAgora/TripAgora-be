@@ -4,6 +4,7 @@ import com.tripagora.chat.dto.response.ChatHistoryResponse;
 import com.tripagora.chat.service.ChatService;
 import com.tripagora.common.code.SuccessCode;
 import com.tripagora.common.response.ApiResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -14,6 +15,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+@Tag(name = "채팅")
 @RestController
 @RequiredArgsConstructor
 @RequestMapping("/api/rooms")

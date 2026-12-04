@@ -11,7 +11,11 @@ public final class PublicPaths {
             "/api/auth/login/**",
             "/api/auth/reissue",
             "/actuator/health",
-            "/connect/**"
+            "/connect/**",
+            // API 문서
+            "/swagger-ui.html",
+            "/swagger-ui/**",
+            "/v3/api-docs/**"
     };
 
     private static final AntPathMatcher MATCHER = new AntPathMatcher();

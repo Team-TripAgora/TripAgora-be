@@ -9,11 +9,13 @@ import com.tripagora.auth.service.LoginService;
 import com.tripagora.common.code.SuccessCode;
 import com.tripagora.common.response.ApiResponse;
 import com.tripagora.user.entity.SocialType;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
+@Tag(name = "인증")
 @RestController
 @RequestMapping("/api/auth")
 @RequiredArgsConstructor

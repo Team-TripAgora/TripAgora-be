@@ -4,10 +4,12 @@ import com.tripagora.common.code.SuccessCode;
 import com.tripagora.common.response.ApiResponse;
 import com.tripagora.participation.dto.response.ParticipationResponse;
 import com.tripagora.participation.service.ParticipationService;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
+@Tag(name = "참가 신청")
 @RestController
 @RequestMapping("/api/participation")
 @RequiredArgsConstructor

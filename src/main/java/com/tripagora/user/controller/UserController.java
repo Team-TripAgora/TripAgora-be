@@ -8,6 +8,7 @@ import com.tripagora.user.dto.request.NicknameUpdateRequest;
 import com.tripagora.user.dto.request.UserTagUpdateRequest;
 import com.tripagora.user.dto.response.*;
 import com.tripagora.user.service.UserService;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.MediaType;
@@ -15,6 +16,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
+@Tag(name = "사용자")
 @RestController
 @RequestMapping("/api/users")
 @RequiredArgsConstructor
