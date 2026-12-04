@@ -30,6 +30,7 @@ public class ChatMessage extends BaseEntity {
     @Column(nullable = false, length = 1000)
     private String content;
 
+    @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private Role senderRole;
 

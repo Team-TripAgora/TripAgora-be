@@ -109,10 +109,9 @@ public class TestFixture {
         jdbcTemplate.update("INSERT INTO wishlist (created_at, modified_at, user_id, trip_id) VALUES (NOW(6), NOW(6), ?, ?)", userId, tripId);
     }
 
-    // sender_role은 지금 ORDINAL로 저장된다 (D-14)
     public void chatMessage(long roomId, long senderId, Role senderRole) {
         jdbcTemplate.update("INSERT INTO chat_message (created_at, modified_at, content, sender_role, room_id, sender_id) " +
-                "VALUES (NOW(6), NOW(6), '안녕하세요', ?, ?, ?)", senderRole.ordinal(), roomId, senderId);
+                "VALUES (NOW(6), NOW(6), '안녕하세요', ?, ?, ?)", senderRole.name(), roomId, senderId);
     }
 
     public void userLocation(long userId, long roomId) {
