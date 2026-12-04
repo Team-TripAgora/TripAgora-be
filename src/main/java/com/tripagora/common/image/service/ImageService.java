@@ -1,8 +1,5 @@
 package com.tripagora.common.image.service;
 
-import com.amazonaws.services.s3.AmazonS3;
-import com.amazonaws.services.s3.model.ObjectMetadata;
-import com.amazonaws.services.s3.model.PutObjectRequest;
 import com.tripagora.common.image.exception.ImageDeletionFailedException;
 import com.tripagora.common.image.exception.ImageUploadFailedException;
 import com.tripagora.common.image.exception.InvalidImageUrlFormatException;
@@ -13,6 +10,12 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 import org.springframework.web.multipart.MultipartFile;
+import software.amazon.awssdk.core.sync.RequestBody;
+import software.amazon.awssdk.services.s3.S3Client;
+import software.amazon.awssdk.services.s3.S3Utilities;
+import software.amazon.awssdk.services.s3.model.DeleteObjectRequest;
+import software.amazon.awssdk.services.s3.model.GetUrlRequest;
+import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -27,7 +30,8 @@ import java.util.regex.Pattern;
 @RequiredArgsConstructor
 @Slf4j
 public class ImageService {
-    private final AmazonS3 amazonS3;
+    private final S3Client s3Client;
+    private final S3Utilities s3Utilities;
     @Value("${cloud.aws.s3.bucket}")
     private String bucketName;
     private static final String FOLDER_NAME = "images/";
@@ -43,18 +47,15 @@ public class ImageService {
         String fileName = createStoreFileName(extensionOf(file.getOriginalFilename(), file.getContentType()));
 
         // 3. S3에 업로드
-        try {
-            ObjectMetadata metadata = new ObjectMetadata();
-            metadata.setContentType(file.getContentType());
-            metadata.setContentLength(file.getSize());
-
-            amazonS3.putObject(new PutObjectRequest(bucketName, fileName, file.getInputStream(), metadata));
+        try (InputStream inputStream = file.getInputStream()) {
+            s3Client.putObject(putRequest(fileName, file.getContentType()),
+                    RequestBody.fromInputStream(inputStream, file.getSize()));
         } catch (IOException e) {
             throw new ImageUploadFailedException();
         }
 
         // 4. 업로드된 이미지의 URL 반환
-        return amazonS3.getUrl(bucketName, fileName).toString();
+        return urlOf(fileName);
     }
 
     // 외부 URL(소셜 프로필 사진)의 이미지를 받아 올린다. 응답의 Content-Type으로 형식을 정하고, 이미지가 아니면 올리지 않는다
@@ -82,16 +83,14 @@ public class ImageService {
             String fileName = createStoreFileName(extensionOf(mimeType));
 
             try (InputStream inputStream = connection.getInputStream()) {
-                ObjectMetadata metadata = new ObjectMetadata();
-                metadata.setContentType(mimeType);
+                // 길이를 모르는 응답은 메모리에 다 읽은 뒤 올린다 (S3는 올릴 때 길이가 필요하다)
                 long contentLength = connection.getContentLengthLong();
-                if (contentLength >= 0) {
-                    metadata.setContentLength(contentLength);
-                }
-
-                amazonS3.putObject(new PutObjectRequest(bucketName, fileName, inputStream, metadata));
+                RequestBody body = contentLength >= 0
+                        ? RequestBody.fromInputStream(inputStream, contentLength)
+                        : RequestBody.fromBytes(inputStream.readAllBytes());
+                s3Client.putObject(putRequest(fileName, mimeType), body);
             }
-            return amazonS3.getUrl(bucketName, fileName).toString();
+            return urlOf(fileName);
 
         } catch (IOException | IllegalArgumentException e) {
             throw new ImageUploadFailedException();
@@ -104,7 +103,7 @@ public class ImageService {
         }
         try {
             String fileName = extractFileNameFromUrl(imageUrl);
-            amazonS3.deleteObject(bucketName, fileName);
+            s3Client.deleteObject(DeleteObjectRequest.builder().bucket(bucketName).key(fileName).build());
         } catch (Exception e) {
             throw new ImageDeletionFailedException();
         }
@@ -119,6 +118,19 @@ public class ImageService {
                 log.warn("S3 이미지 삭제 실패, 파일이 남는다: {}", imageUrl, e);
             }
         }
+    }
+
+    private PutObjectRequest putRequest(String fileName, String contentType) {
+        return PutObjectRequest.builder()
+                .bucket(bucketName)
+                .key(fileName)
+                .contentType(contentType)
+                .build();
+    }
+
+    // https://{버킷}.s3.{리전}.amazonaws.com/{키}
+    private String urlOf(String fileName) {
+        return s3Utilities.getUrl(GetUrlRequest.builder().bucket(bucketName).key(fileName).build()).toString();
     }
 
     private void validateImageFile(MultipartFile file) {
