@@ -7,6 +7,7 @@ import com.tripagora.room.dto.request.NoticeUpdateRequest;
 import com.tripagora.room.dto.response.NoticeListResponse;
 import com.tripagora.room.dto.response.NoticeResponse;
 import com.tripagora.room.service.NoticeService;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Pageable;
@@ -14,6 +15,7 @@ import org.springframework.data.web.PageableDefault;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
+@Tag(name = "공지")
 @RestController
 @RequiredArgsConstructor
 @RequestMapping("/api/rooms/{roomId}/notices")

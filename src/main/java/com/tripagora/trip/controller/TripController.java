@@ -13,6 +13,7 @@ import com.tripagora.trip.dto.response.TripDetailResponse;
 import com.tripagora.trip.dto.response.TripListResponse;
 import com.tripagora.trip.entity.TripStatus;
 import com.tripagora.trip.service.TripService;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Pageable;
@@ -22,6 +23,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
+@Tag(name = "여행")
 @RestController
 @RequestMapping("/api/trips")
 @RequiredArgsConstructor

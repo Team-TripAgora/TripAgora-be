@@ -7,6 +7,7 @@ import com.tripagora.itinerary.dto.response.ItinerariesResponse;
 import com.tripagora.template.dto.request.*;
 import com.tripagora.template.dto.response.*;
 import com.tripagora.template.service.TemplateService;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Pageable;
@@ -17,6 +18,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 
+@Tag(name = "템플릿")
 @RestController
 @RequestMapping("/api/templates")
 @RequiredArgsConstructor

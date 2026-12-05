@@ -9,6 +9,7 @@ import com.tripagora.guideprofile.dto.response.GuideImageUpdateResponse;
 import com.tripagora.guideprofile.dto.response.GuidePortfolioUpdateResponse;
 import com.tripagora.guideprofile.dto.response.GuideProfileDetailResponse;
 import com.tripagora.guideprofile.service.GuideProfileService;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Pageable;
@@ -18,6 +19,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
+@Tag(name = "가이드 프로필")
 @RestController
 @RequestMapping("/api/guide-profiles")
 @RequiredArgsConstructor

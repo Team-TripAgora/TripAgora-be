@@ -7,6 +7,7 @@ import com.tripagora.review.dto.request.ReviewUpdateRequest;
 import com.tripagora.review.dto.response.ReviewListResponse;
 import com.tripagora.review.dto.response.ReviewResponse;
 import com.tripagora.review.service.ReviewService;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Pageable;
@@ -15,6 +16,7 @@ import org.springframework.data.web.PageableDefault;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
+@Tag(name = "리뷰")
 @RestController
 @RequestMapping("/api/reviews")
 @RequiredArgsConstructor
