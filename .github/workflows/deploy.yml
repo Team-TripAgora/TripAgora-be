@@ -1,74 +1,80 @@
-name: Deploy To EC2
+name: Deploy
 
+# main 에 머지되면 운영 서버에 배포한다. 서버 1대라 배포 중 앱이 다시 뜨는 동안 잠깐 502 가 난다.
+# 테스트는 PR 에서 이미 통과했다(main 보호의 필수 검사 "test"). 여기서는 다시 돌리지 않는다.
+# 되돌리기는 rollback.yml(되돌릴 이미지 태그를 손으로 고른다).
 on:
   push:
-    branches:
-      - main
+    branches: [ "main" ]
+    paths-ignore:
+      - "infra/terraform/**" # 인프라 코드만 바뀐 머지는 앱을 다시 배포하지 않는다
+
+# 배포와 되돌리기가 겹치지 않게 한 번에 하나만 돈다. 진행 중인 배포는 취소하지 않는다
+concurrency:
+  group: production-deploy
+  cancel-in-progress: false
+
+# OIDC(키리스 인증)에 필요한 권한만. AWS 액세스 키를 Secrets 에 넣지 않는다
+permissions:
+  contents: read
+  id-token: write
+
+env:
+  AWS_REGION: ap-northeast-2
+  ECR_REPOSITORY: tripagora-be
 
 jobs:
   deploy:
-    runs-on: ubuntu-latest
-    steps:
-        # 1. 소스 체크아웃
-      - name: Checkout source
-        # github 파일 불러오는 라이브러리
-        uses: actions/checkout@v4
+    # 운영 서버가 arm64(t4g)라 arm64 러너에서 그대로 빌드한다
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 40
 
-        # 2. JDK 설치
-      - name: Set up JDK 17
-        uses: actions/setup-java@v4
+    steps:
+      # 액션은 커밋 SHA 로 고정한다(태그는 옮겨질 수 있다). 주석은 그 SHA 의 릴리스
+      - name: 1. 코드 체크아웃
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: 2. Java 17 (Gradle 캐시)
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
-          java-version: 17
+          java-version: '17'
+          cache: gradle
 
-        # 3. 설정 파일 생성 (application-main.yml & serviceAccountKey.json) (Secrets에서 가져옴)
-      - name: Create application-main.yml from Secrets
+      - name: 3. jar 빌드
         run: |
-          mkdir -p ./src/main/resources
-          echo "${{ secrets.APPLICATION_MAIN_YML }}" > ./src/main/resources/application-main.yml
-          echo '${{ secrets.FIREBASE_SERVICE_ACCOUNT_KEY }}' > ./src/main/resources/serviceAccountKey.json
+          chmod +x gradlew
+          ./gradlew --no-daemon clean bootJar
 
-        # 4. 테스트 및 빌드 (GitHub Actions 서버에서)
-      - name: Make Gradle Wrapper executable
-        run: chmod +x ./gradlew
-
-      - name: Build with Gradle
-        run: ./gradlew clean build
-
-        # 5. 빌드 결과 JAR 파일명 통일
-      - name: Rename JAR
-        run: mv ./build/libs/*SNAPSHOT.jar ./project.jar
-          
-        # 6. SCP로 EC2 전송 (tobe 폴더에)
-      - name: Upload to EC2 via SCP
-        uses: appleboy/scp-action@v0.1.7
+      - name: 4. AWS 인증 (OIDC)
+        uses: aws-actions/configure-aws-credentials@45666896f5d8e0f10ae255413f3a4cdd03bdc8f5 # v6.3.1
         with:
-          # SSH를 기반으로 파일을 전송하므로 아래 정보 필요
-          host: ${{ secrets.EC2_HOST }}
-          username: ${{ secrets.EC2_USERNAME }}
-          key: ${{ secrets.EC2_PRIVATE_KEY }}
-          source: project.jar
-          target: /home/ec2-user/tripagora/tobe
+          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+          # 공개 레포라 로그에 계정 ID 가 찍히지 않게 가린다(이미지 주소에도 들어 있다)
+          mask-aws-account-id: true
 
-        # 7 SSH로 EC2에 접속하기
-      - name: Deploy on EC2 via SSH
-        uses: appleboy/ssh-action@v1.0.3
-        with:
-          host: ${{ secrets.EC2_HOST }}
-          username: ${{ secrets.EC2_USERNAME }}
-          key: ${{ secrets.EC2_PRIVATE_KEY }}
-          script_stop: true
-          # 현재 실행 중인 서버에 대한 코드들은 current 폴더에 저장
-          # 새로운 폴더(tobe)를 current 폴더로 옮김
-          # 새롭게 전달받은 jar 파일 실행시킴
-          # 필요없어진 tobe 폴더 삭제
-          script: |
-            rm -rf /home/ec2-user/tripagora/current
-            mkdir /home/ec2-user/tripagora/current
-            mv /home/ec2-user/tripagora/tobe/project.jar /home/ec2-user/tripagora/current/project.jar
-            cd /home/ec2-user/tripagora/current
-            sudo fuser -k -n tcp 8080 || true
-            nohup java -jar project.jar > ./output.log 2>&1 & 
-            rm -rf /home/ec2-user/tripagora/tobe
-#           sudo fuser -k -n tcp 8080 || true
-#           nohup java -jar project.jar --spring.profiles.active=main > ./output.log 2>&1 &
+      - name: 5. ECR 로그인
+        id: ecr
+        uses: aws-actions/amazon-ecr-login@7290e214a610b32bc0eef81748948b6d466a8783 # v2.2.0
+
+      - name: 6. 이미지 빌드·푸시 (태그 = 커밋 SHA)
+        id: image
+        env:
+          REGISTRY: ${{ steps.ecr.outputs.registry }}
+        run: |
+          IMAGE_URI="$REGISTRY/$ECR_REPOSITORY:$GITHUB_SHA"
+          docker build --pull -t "$IMAGE_URI" .
+          docker push "$IMAGE_URI"
+          echo "uri=$IMAGE_URI" >> "$GITHUB_OUTPUT"
+
+      - name: 7. 서버에 배포 (SSH)
+        env:
+          IMAGE_URI: ${{ steps.image.outputs.uri }}
+          EC2_HOST: ${{ secrets.EC2_HOST }}
+          EC2_USERNAME: ${{ secrets.EC2_USERNAME }}
+          EC2_PRIVATE_KEY: ${{ secrets.EC2_PRIVATE_KEY }}
+          EC2_KNOWN_HOSTS: ${{ secrets.EC2_KNOWN_HOSTS }}
+        run: bash .github/scripts/deploy-over-ssh.sh "$IMAGE_URI"
