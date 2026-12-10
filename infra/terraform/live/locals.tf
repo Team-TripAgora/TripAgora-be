@@ -18,5 +18,10 @@ locals {
 
   app_log_group_name = "/tripagora/app"
 
-  github_repository = "Team-TripAgora/TripAgora-be"
+  # 이 저장소는 OIDC 토큰의 sub 를 불변 형식으로 발급한다: repo:<소유자>@<소유자 ID>/<저장소>@<저장소 ID>:ref:...
+  # (확인: gh api repos/Team-TripAgora/TripAgora-be/actions/oidc/customization/sub → use_immutable_subject: true)
+  # 숫자 ID는 이름을 바꾸거나 같은 이름으로 다시 만들어도 이어지지 않는다. ID 확인: gh api repos/Team-TripAgora/TripAgora-be --jq "[.owner.id, .id]"
+  github_owner_id            = "223162436"
+  github_repository_id       = "1035971475"
+  github_oidc_subject_prefix = "repo:Team-TripAgora@${local.github_owner_id}/TripAgora-be@${local.github_repository_id}"
 }
