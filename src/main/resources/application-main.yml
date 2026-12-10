@@ -37,6 +37,9 @@ spring:
 
 server:
   shutdown: graceful
+  # nginx 가 넘기는 X-Forwarded-Proto·Host 로 요청 주소를 만든다(Swagger 서버 주소가 https 가 되게).
+  # 앱은 127.0.0.1 에만 열려 있어 nginx 를 거치지 않은 요청은 들어오지 않는다
+  forward-headers-strategy: framework
 
 # 헬스체크는 서버 안에서만 보는 관리 포트로 연다 (nginx는 8080만 프록시한다)
 management:
