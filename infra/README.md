@@ -27,9 +27,10 @@ Route 53 (tripagora.kr)
 ## 1. 배포 흐름
 
 ```
-main 머지
- → GitHub Actions (arm64 러너): bootJar → Docker 이미지(태그 = 커밋 SHA)
- → OIDC로 배포 역할(tripagora-github-deploy)을 받아 ECR에 푸시
+main 머지 (또는 Actions → Deploy → Run workflow)
+ → GitHub Actions (arm64 러너): OIDC로 배포 역할(tripagora-github-deploy)을 받음
+ → 이 커밋의 이미지가 ECR에 없으면 bootJar → Docker 이미지(태그 = 커밋 SHA) → ECR 푸시
+   (있으면 빌드하지 않고 그 이미지를 쓴다 — ECR 태그는 덮어쓸 수 없다)
  → SSH로 서버 접속 (호스트 키는 EC2_KNOWN_HOSTS로 고정)
  → 서버: 인스턴스 역할로 ECR 로그인 → 이미지 받기 → 이미지 안 /app/deploy 꺼내기 → deploy-remote.sh
      1. Parameter Store /tripagora/main → /opt/tripagora/.env (운영 yml의 ${이름}이 모두 있는지 확인)
@@ -39,6 +40,8 @@ main 머지
 ```
 
 - 인프라 코드(`infra/terraform/**`)만 바뀐 머지는 배포하지 않는다.
+- 손으로 실행하면 main의 최신 커밋을 배포한다. main이 아닌 브랜치를 고르면 배포 작업을 건너뛴다(배포 역할은 main만 믿는다).
+- 워크플로가 꺼져 있던 동안의 머지는 켜도 다시 돌지 않는다. 켠 뒤 손으로 실행한다.
 - 배포와 되돌리기는 한 번에 하나만 돈다(`concurrency: production-deploy`).
 - 워크플로 로그는 공개다. 서버 출력은 요약만 찍고 비밀값·앱 로그는 찍지 않는다.
 - 앱 로그: CloudWatch Logs `/tripagora/app`(14일), 또는 서버에서 `docker logs --tail 200 tripagora-be`.
@@ -136,7 +139,7 @@ powershell -ExecutionPolicy Bypass -File .\infra\terraform\scripts\put-app-secre
 
 1. 1절의 Secrets 5개를 넣는다.
 2. Settings → Branches → main 보호 규칙: Require status checks → `test`.
-3. Actions → "Deploy" 워크플로가 꺼져 있으면 켠다(Enable workflow).
+3. Actions → "Deploy" 워크플로가 꺼져 있으면 켠다(Enable workflow). 그 전에 머지된 커밋이 있으면 Run workflow로 배포한다.
 
 ---
 
@@ -166,7 +169,7 @@ Actions → **Rollback** → Run workflow (branch `main`) → `image_tag`에 되
 - JWT 키: `live/ssm_app.tf`의 `jwt_secret_version`을 1 올려 적용(모든 사용자가 다시 로그인한다)
 - DB 비밀번호: `live/database.tf`의 `db_password_version`을 1 올려 적용(RDS와 Parameter Store가 함께 바뀐다)
 
-Parameter Store 값은 배포 때 `.env`로 만들어지므로, 바꾼 뒤 다시 배포해야 앱에 반영된다(Rollback 워크플로에 지금 이미지 태그를 넣어 실행하면 같은 이미지로 다시 배포된다).
+Parameter Store 값은 배포 때 `.env`로 만들어지므로, 바꾼 뒤 다시 배포해야 앱에 반영된다: Actions → **Deploy** → Run workflow (branch `main`). 이미지는 이미 있으므로 빌드 없이 같은 이미지로 다시 배포된다.
 
 ### 4-3. nginx 설정을 바꿨을 때
 
