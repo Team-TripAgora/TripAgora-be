@@ -70,16 +70,19 @@ CREATE TABLE users (
 
 ```sql
 CREATE TABLE refresh_token (
-    id       BIGINT       NOT NULL AUTO_INCREMENT,
-    user_id  BIGINT       NOT NULL,
-    token    VARCHAR(255) NOT NULL,
+    id              BIGINT       NOT NULL AUTO_INCREMENT,
+    user_id         BIGINT       NOT NULL,
+    token           VARCHAR(255) NOT NULL,
+    previous_token  VARCHAR(255) NULL,               -- 재발급으로 바뀌기 바로 앞의 토큰
+    rotated_at      DATETIME(6)  NULL,               -- 재발급으로 바뀐 시각
     PRIMARY KEY (id),
     UNIQUE KEY (token),
     FOREIGN KEY (user_id) REFERENCES users (id)
 );
 ```
 
-- 로그인·재발급·역할 전환 때마다 그 사용자의 기존 행을 지우고 새 토큰을 저장한다(rotate). 로그아웃·탈퇴 시에도 지운다. 토큰마다 고유 id(`jti`)가 있어 같은 초에 다시 발급해도 값이 겹치지 않는다.
+- 재발급하면 같은 행의 토큰을 새것으로 바꾸고(rotate), 쓰인 토큰과 바뀐 시각을 `previous_token`·`rotated_at`에 남긴다. 바로 앞 토큰은 30초 동안만 받아 준다.
+- 로그인·역할 전환 때는 그 사용자의 기존 행을 지우고 새로 저장한다. 로그아웃·탈퇴 시에도 지운다. 토큰마다 고유 id(`jti`)가 있어 같은 초에 다시 발급해도 값이 겹치지 않는다.
 
 ### 3. guide_profile
 
