@@ -81,7 +81,8 @@ public class UserService {
 
     @Transactional
     public void withdrawUser(long userId) {
-        User user = userRepository.findById(userId).orElseThrow(UserNotFoundException::new);
+        // 토큰을 지우기 전에 사용자 행을 잠근다 (재발급과 같은 순서)
+        User user = userRepository.findByIdForUpdate(userId).orElseThrow(UserNotFoundException::new);
         if (participationRepository.existsByUser_IdAndTrip_StatusIn(userId, ACTIVE_TRIP_STATUSES)) {
             throw new WithdrawalNotAllowedException();
         }
